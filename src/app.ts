@@ -1,6 +1,6 @@
 import express from 'express';
 import bodyParser from 'body-parser';
-import { exec } from 'node:child_process';
+import { DockerClient } from '@docker/node-sdk';
 
 const PORT = 3000;
 
@@ -13,19 +13,25 @@ function main(): void {
 
 // Literally the only API lol -- just accepts a team name and spins
 // up the hard-coded challenge setup with that name
-function deploy(request: express.Request, response: express.Response): void {
+async function deploy(request: express.Request, response: express.Response): void {
     const body = request.body;
     let error: {message: string} = { message: ""};
 
-    if ("name" in request.body) {
+    if (request.body && "name" in request.body) {
         const name = request.body.name;
         if (/[A-Za-z0-9]+[A-Za-z0-9-]*/.test(request.body.name)){
             console.log(`Spinning up ${request.body.name}.ctf.phlcode.club`);
+            // Confirm whether containers already exist
+            // Note -- put name as argv[1] for challenge container entrypoint?
+            
+            // Should I create a compose file for dev that mounts all codebases as volumes?
+
             // Command to docker run the challenge container/compose with the name in question
             // Command to associate container with Caddy
-            exec(`docker container list`, (statusCode, stdout, stderr) => {
-                response.status(200).send(stdout);
-            });
+            const docker = await DockerClient.fromDockerConfig();
+            const containers = await docker.containerList({ all: true });
+            console.log(containers);
+            response.send(containers)
             return;
         }
         error.message = "Request failed name validation";
